@@ -17,7 +17,7 @@
 // Pear's bare-module resolver does not support the `with { imports }` syntax
 // used in bare.js.
 
-import 'bare-node-runtime/global'
+import 'bare-wdk-runtime/global'
 
 export * from './index.js'
 
