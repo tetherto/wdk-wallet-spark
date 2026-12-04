@@ -28,13 +28,13 @@
     "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage --testPathIgnorePatterns=integration"
   },
   "dependencies": {
-    "@buildonspark/bare": "0.0.84",
-    "@buildonspark/spark-sdk": "0.15.0",
+    "@buildonspark/bare": "0.0.86",
+    "@buildonspark/spark-sdk": "0.17.0",
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "2.2.0",
     "@scure/bip32": "1.7.0",
-    "@tetherto/wdk-wallet": "1.0.0-beta.25",
-    "bare-node-runtime": "^1.5.2",
+    "@tetherto/wdk-wallet": "1.0.0-beta.28",
+    "bare-wdk-runtime": "^3.0.2",
     "bip39": "3.1.0",
     "sodium-universal": "5.0.1",
     "uuidv7": "^1.2.1"
@@ -49,7 +49,6 @@
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
-      "pear": "./pear.js",
       "bare": "./bare.js",
       "default": "./index.js"
     },
@@ -59,7 +58,6 @@
   },
   "imports": {
     "#libs/spark-sdk": {
-      "pear": "./src/libs/spark-sdk-bare.js",
       "bare": "./src/libs/spark-sdk-bare.js",
       "default": "./src/libs/spark-sdk-node.js"
     },
@@ -74,7 +72,6 @@
   "standard": {
     "ignore": [
       "bare.js",
-      "pear.js",
       "tests/**/*.js"
     ]
   }
