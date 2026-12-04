@@ -28,8 +28,8 @@
     "test:coverage": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --coverage --testPathIgnorePatterns=integration"
   },
   "dependencies": {
-    "@buildonspark/bare": "0.0.84",
-    "@buildonspark/spark-sdk": "0.15.0",
+    "@buildonspark/bare": "0.0.86",
+    "@buildonspark/spark-sdk": "0.17.0",
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "2.2.0",
     "@scure/bip32": "1.7.0",
