@@ -319,7 +319,6 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      * @returns {Promise<WalletAccountReadOnlySpark>} The read-only account.
      */
     toReadOnlyAccount(): Promise<WalletAccountReadOnlySpark>;
-    _sparkReadOnlyAccount: WalletAccountReadOnlySpark;
     /**
      * Cleans up and closes the connections with the spark blockchain.
      *

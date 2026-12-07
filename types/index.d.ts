@@ -17,6 +17,7 @@ export type CoopExitFeeQuote = import("@buildonspark/spark-sdk/types").CoopExitF
 export type LightningReceiveRequest = import("@buildonspark/spark-sdk/types").LightningReceiveRequest;
 export type LightningSendRequest = import("@buildonspark/spark-sdk/types").LightningSendRequest;
 export type LightningSendFeeEstimateInput = import("@buildonspark/spark-sdk/types").LightningSendFeeEstimateInput;
+export type InstantStaticDepositPlan = import("@buildonspark/spark-sdk/types").InstantStaticDepositPlan;
 export type FeeRates = import("@tetherto/wdk-wallet").FeeRates;
 export type KeyPair = import("@tetherto/wdk-wallet").KeyPair;
 export type TransactionResult = import("@tetherto/wdk-wallet").TransactionResult;
