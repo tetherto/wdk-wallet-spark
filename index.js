@@ -29,6 +29,7 @@
 /** @typedef {import('@buildonspark/spark-sdk/types').LightningReceiveRequest} LightningReceiveRequest */
 /** @typedef {import('@buildonspark/spark-sdk/types').LightningSendRequest} LightningSendRequest */
 /** @typedef {import('@buildonspark/spark-sdk/types').LightningSendFeeEstimateInput} LightningSendFeeEstimateInput */
+/** @typedef {import('@buildonspark/spark-sdk/types').InstantStaticDepositPlan} InstantStaticDepositPlan */
 
 /** @typedef {import('@tetherto/wdk-wallet').FeeRates} FeeRates */
 /** @typedef {import('@tetherto/wdk-wallet').KeyPair} KeyPair */
@@ -56,6 +57,10 @@
 /** @typedef {import('./src/wallet-account-spark.js').ClaimStaticDepositQuoteOptions} ClaimStaticDepositQuoteOptions */
 /** @typedef {import('./src/wallet-account-spark.js').ClaimStaticDepositQuote} ClaimStaticDepositQuote */
 /** @typedef {import('./src/wallet-account-spark.js').ClaimStaticDepositOptions} ClaimStaticDepositOptions */
+/** @typedef {import('./src/wallet-account-spark.js').InstantStaticDepositQuoteOptions} InstantStaticDepositQuoteOptions */
+/** @typedef {import('./src/wallet-account-spark.js').InstantStaticDepositQuote} InstantStaticDepositQuote */
+/** @typedef {import('./src/wallet-account-spark.js').ClaimInstantStaticDepositOptions} ClaimInstantStaticDepositOptions */
+/** @typedef {import('./src/wallet-account-spark.js').ClaimInstantStaticDepositResult} ClaimInstantStaticDepositResult */
 /** @typedef {import('./src/wallet-account-spark.js').GetStaticDepositStatusOptions} GetStaticDepositStatusOptions */
 /** @typedef {import('./src/wallet-account-spark.js').StaticDepositStatus} StaticDepositStatus */
 /** @typedef {import('./src/wallet-account-spark.js').StaticDepositAwaitingConfirmationsStatus} StaticDepositAwaitingConfirmationsStatus */
@@ -77,6 +82,9 @@ export { default as WalletAccountReadOnlySpark } from './src/wallet-account-read
 export { default as WalletAccountSpark } from './src/wallet-account-spark.js'
 
 export {
+  InstantStaticDepositNotClaimableError,
   LightningPaymentError,
+  NoFulfillmentPlanError,
+  SspSanityError,
   StaticDepositFeeExceededError
 } from './src/errors.js'

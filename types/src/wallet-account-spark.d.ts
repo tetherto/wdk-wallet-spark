@@ -189,6 +189,40 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      */
     claimStaticDeposit(txId: string, options?: ClaimStaticDepositOptions): Promise<ClaimStaticDepositResult>;
     /**
+     * Gets the SSP's instant quote for a static deposit.
+     *
+     * Unlike `getClaimStaticDepositQuote`, the quote carries the deposit amount, so the
+     * claim fee needs no caller-provided amount, and fulfillment plans that tell how many
+     * confirmations the SSP waits for before crediting the deposit.
+     *
+     * @param {InstantStaticDepositQuoteOptions} options - The quote options.
+     * @returns {Promise<InstantStaticDepositQuote>} The instant static-deposit quote.
+     * @throws {ValueError} If the transaction ID or output index is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
+     */
+    getInstantStaticDepositQuote(options: InstantStaticDepositQuoteOptions): Promise<InstantStaticDepositQuote>;
+    /**
+     * Claims a static deposit through the SSP's instant flow. It uses the same static
+     * deposit address as `claimStaticDeposit`.
+     *
+     * The SSP chooses which of the quote's fulfillment plans it runs, so the claim is
+     * refused while any of them waits for no confirmation: the deposit could still be
+     * replaced on chain.
+     *
+     * Claiming hands over the deposit's secret key and cannot be undone, so a quote that
+     * is for another outpoint, or whose amounts are not plain satoshis, is refused.
+     *
+     * @param {string} txId - The transaction id of the deposit.
+     * @param {ClaimInstantStaticDepositOptions} [options] - Optional claim constraints.
+     * @returns {Promise<ClaimInstantStaticDepositResult>} The claim created by the SSP.
+     * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
+     * @throws {NoFulfillmentPlanError} If the SSP quotes no fulfillment plan.
+     * @throws {InstantStaticDepositNotClaimableError} If the SSP offers a plan that waits for no confirmation.
+     * @throws {StaticDepositFeeExceededError} If the claim fee exceeds the approved maximum.
+     */
+    claimInstantStaticDeposit(txId: string, options?: ClaimInstantStaticDepositOptions): Promise<ClaimInstantStaticDepositResult>;
+    /**
      * Refunds a deposit made to a static deposit address back to a specified Bitcoin address.
      * The fee rate must be less than 150 sats per vbyte, and the resulting transaction fee
      * must be at least 194 satoshis.
@@ -319,6 +353,17 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
     protected _isStaleLeafError(error: Error): boolean;
     /** @private */
     private _validateStaticDepositStatusOptions;
+    /**
+     * Gets the SSP's instant quote for a static deposit and checks it is for the requested
+     * outpoint, with amounts in plain satoshis.
+     *
+     * @private
+     * @param {InstantStaticDepositQuoteOptions} options - The quote options.
+     * @returns {Promise<{ sspQuote: import('@buildonspark/spark-sdk/types').StaticDepositQuote, quote: InstantStaticDepositQuote }>} The SSP's own quote, to claim with, and its checked summary.
+     * @throws {ValueError} If the transaction ID or output index is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
+     */
+    private _getInstantStaticDepositQuote;
     /** @private */
     private _resolveStaticDepositStatus;
     /** @private */
@@ -366,6 +411,7 @@ export type SparkBalanceDetails = {
 };
 export type ClaimStaticDepositResult = import("@buildonspark/spark-sdk/types").ClaimStaticDepositOutput;
 export type StaticDepositQuoteOutput = import("@buildonspark/spark-sdk/types").StaticDepositQuoteOutput;
+export type InstantStaticDepositPlan = import("@buildonspark/spark-sdk/types").InstantStaticDepositPlan;
 export type ClaimStaticDepositQuoteOptions = {
     /**
      * - The transaction ID of the deposit.
@@ -389,6 +435,74 @@ export type ClaimStaticDepositOptions = {
      * - The maximum claim fee approved by the caller.
      */
     maxFeeSats?: number;
+};
+export type InstantStaticDepositQuoteOptions = {
+    /**
+     * - The transaction ID of the deposit.
+     */
+    txId: string;
+    /**
+     * - The output index of the deposit. The Spark SDK detects it when omitted.
+     */
+    outputIndex?: number;
+};
+export type InstantStaticDepositQuote = {
+    /**
+     * - The transaction ID of the deposit.
+     */
+    transactionId: string;
+    /**
+     * - The output index of the deposit.
+     */
+    outputIndex: number;
+    /**
+     * - The SSP-reported amount of the Bitcoin deposit output, in satoshis.
+     */
+    depositAmountSats: number;
+    /**
+     * - The SSP-quoted credit amount, in satoshis.
+     */
+    creditAmountSats: number;
+    /**
+     * - The claim fee (deposit minus credit), in satoshis.
+     */
+    claimFeeSats: number;
+    /**
+     * - The SSP's fulfillment plans; each one states the confirmations it waits for.
+     */
+    fulfillmentPlans: InstantStaticDepositPlan[];
+};
+export type ClaimInstantStaticDepositOptions = {
+    /**
+     * - The output index of the deposit. The Spark SDK detects it when omitted.
+     */
+    outputIndex?: number;
+    /**
+     * - The maximum claim fee approved by the caller.
+     */
+    maxFeeSats?: number;
+};
+export type ClaimInstantStaticDepositResult = {
+    /**
+     * - The SSP claim ID.
+     */
+    claimId: string;
+    /**
+     * - The transaction ID of the deposit.
+     */
+    transactionId: string;
+    /**
+     * - The output index of the deposit.
+     */
+    outputIndex: number;
+    /**
+     * - The SSP-quoted credit amount, in satoshis.
+     */
+    creditAmountSats: number;
+    /**
+     * - The claim fee (deposit minus credit), in satoshis.
+     */
+    claimFeeSats: number;
 };
 export type GetStaticDepositStatusOptions = {
     /**

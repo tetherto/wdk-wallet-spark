@@ -17,6 +17,7 @@ export type CoopExitFeeQuote = import("@buildonspark/spark-sdk/types").CoopExitF
 export type LightningReceiveRequest = import("@buildonspark/spark-sdk/types").LightningReceiveRequest;
 export type LightningSendRequest = import("@buildonspark/spark-sdk/types").LightningSendRequest;
 export type LightningSendFeeEstimateInput = import("@buildonspark/spark-sdk/types").LightningSendFeeEstimateInput;
+export type InstantStaticDepositPlan = import("@buildonspark/spark-sdk/types").InstantStaticDepositPlan;
 export type FeeRates = import("@tetherto/wdk-wallet").FeeRates;
 export type KeyPair = import("@tetherto/wdk-wallet").KeyPair;
 export type TransactionResult = import("@tetherto/wdk-wallet").TransactionResult;
@@ -40,6 +41,10 @@ export type ClaimStaticDepositResult = import("./src/wallet-account-spark.js").C
 export type ClaimStaticDepositQuoteOptions = import("./src/wallet-account-spark.js").ClaimStaticDepositQuoteOptions;
 export type ClaimStaticDepositQuote = import("./src/wallet-account-spark.js").ClaimStaticDepositQuote;
 export type ClaimStaticDepositOptions = import("./src/wallet-account-spark.js").ClaimStaticDepositOptions;
+export type InstantStaticDepositQuoteOptions = import("./src/wallet-account-spark.js").InstantStaticDepositQuoteOptions;
+export type InstantStaticDepositQuote = import("./src/wallet-account-spark.js").InstantStaticDepositQuote;
+export type ClaimInstantStaticDepositOptions = import("./src/wallet-account-spark.js").ClaimInstantStaticDepositOptions;
+export type ClaimInstantStaticDepositResult = import("./src/wallet-account-spark.js").ClaimInstantStaticDepositResult;
 export type GetStaticDepositStatusOptions = import("./src/wallet-account-spark.js").GetStaticDepositStatusOptions;
 export type StaticDepositStatus = import("./src/wallet-account-spark.js").StaticDepositStatus;
 export type StaticDepositAwaitingConfirmationsStatus = import("./src/wallet-account-spark.js").StaticDepositAwaitingConfirmationsStatus;
@@ -52,4 +57,4 @@ export type CreateSatsInvoiceOptions = import("./src/wallet-account-spark.js").C
 export type CreateTokensInvoiceOptions = import("./src/wallet-account-spark.js").CreateTokensInvoiceOptions;
 export type SparkInvoice = import("./src/wallet-account-spark.js").SparkInvoice;
 export type LightningPaymentErrorOptions = import("./src/errors.js").LightningPaymentErrorOptions;
-export { LightningPaymentError, StaticDepositFeeExceededError } from "./src/errors.js";
+export { InstantStaticDepositNotClaimableError, LightningPaymentError, NoFulfillmentPlanError, SspSanityError, StaticDepositFeeExceededError } from "./src/errors.js";

@@ -30,6 +30,42 @@ export class StaticDepositFeeExceededError extends MaximumFeeExceededError {
     /** @type {number} */
     maxFeeSats: number;
 }
+/**
+ * An instant static-deposit claim refused because the SSP offers a plan that waits for
+ * no confirmation.
+ */
+export class InstantStaticDepositNotClaimableError extends WdkError {
+    /**
+     * Creates a new instant static-deposit not claimable error.
+     *
+     * @param {string} message - The error's message.
+     */
+    constructor(message: string);
+    /** @type {'INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE'} */
+    code: "INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE";
+}
+/**
+ * Thrown when the spark service provider returns a broken response.
+ */
+export class SspSanityError extends WdkError {
+    /**
+     * Creates a new SSP sanity error.
+     *
+     * @param {string} message - The error's message.
+     */
+    constructor(message: string);
+}
+/**
+ * Thrown when the spark service provider quotes no fulfillment plans for a static deposit.
+ */
+export class NoFulfillmentPlanError extends WdkError {
+    /**
+     * Creates a new no fulfillment plan error.
+     *
+     * @param {string} message - The error's message.
+     */
+    constructor(message: string);
+}
 export type UUID = import("uuidv7").UUID;
 export type LightningPaymentErrorOptions = {
     /**
