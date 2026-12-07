@@ -26,6 +26,8 @@ import { BIP_44_LBTC_DERIVATION_PATH_PREFIX } from './bip-44/hd-keys-generator.j
 import {
   InstantStaticDepositNotClaimableError,
   LightningPaymentError,
+  NoFulfillmentPlanError,
+  SspSanityError,
   StaticDepositFeeExceededError
 } from './errors.js'
 
@@ -114,7 +116,6 @@ import {
  * @property {number} outputIndex - The output index of the deposit.
  * @property {number} creditAmountSats - The SSP-quoted credit amount, in satoshis.
  * @property {number} claimFeeSats - The claim fee (deposit minus credit), in satoshis.
- * @property {number} confirmations - The confirmations the claimed fulfillment plan waits for.
  */
 
 /**
@@ -256,11 +257,11 @@ function isCreditAmountInSats (amount) {
  *
  * @param {import('@buildonspark/spark-sdk/types').CurrencyAmount} amount - The SSP-quoted amount.
  * @returns {number} The amount, in satoshis.
- * @throws {ValueError} If the amount is not a safe positive integer number of satoshis.
+ * @throws {SspSanityError} If the amount is not a safe positive integer number of satoshis.
  */
 function getAmountInSats (amount) {
   if (amount?.originalUnit !== CURRENCY_UNIT_SATOSHI || !isCreditAmountInSats(amount.originalValue)) {
-    throw new ValueError('The SSP quoted an amount that is not a safe positive integer number of satoshis.')
+    throw new SspSanityError('The SSP quoted an amount that is not a safe positive integer number of satoshis.')
   }
 
   return amount.originalValue
@@ -781,7 +782,8 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    *
    * @param {InstantStaticDepositQuoteOptions} options - The quote options.
    * @returns {Promise<InstantStaticDepositQuote>} The instant static-deposit quote.
-   * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+   * @throws {ValueError} If the transaction ID or output index is invalid.
+   * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
    */
   async getInstantStaticDepositQuote (options) {
     const { quote } = await this._getInstantStaticDepositQuote(options)
@@ -793,9 +795,9 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    * Claims a static deposit through the SSP's instant flow. It uses the same static
    * deposit address as `claimStaticDeposit`.
    *
-   * The claim is refused while the SSP offers a plan that waits for no confirmation, as
-   * the deposit could still be replaced on chain and the claim request does not tell the
-   * SSP which plan was chosen. Otherwise the plan with the fewest confirmations is used.
+   * The SSP chooses which of the quote's fulfillment plans it runs, so the claim is
+   * refused while any of them waits for no confirmation: the deposit could still be
+   * replaced on chain.
    *
    * Claiming hands over the deposit's secret key and cannot be undone, so a quote that
    * is for another outpoint, or whose amounts are not plain satoshis, is refused.
@@ -803,7 +805,9 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    * @param {string} txId - The transaction id of the deposit.
    * @param {ClaimInstantStaticDepositOptions} [options] - Optional claim constraints.
    * @returns {Promise<ClaimInstantStaticDepositResult>} The claim created by the SSP.
-   * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid, or the SSP's quote is for another outpoint, malformed or without a fulfillment plan.
+   * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid.
+   * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
+   * @throws {NoFulfillmentPlanError} If the SSP quotes no fulfillment plan.
    * @throws {InstantStaticDepositNotClaimableError} If the SSP offers a plan that waits for no confirmation.
    * @throws {StaticDepositFeeExceededError} If the claim fee exceeds the approved maximum.
    */
@@ -817,7 +821,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
     const { quote, sspQuote } = await this._getInstantStaticDepositQuote({ txId, outputIndex })
 
     if (quote.fulfillmentPlans.length === 0) {
-      throw new ValueError('The SSP quoted no fulfillment plan for the static deposit.')
+      throw new NoFulfillmentPlanError('The SSP quoted no fulfillment plan for the static deposit.')
     }
 
     if (!quote.fulfillmentPlans.every(plan => plan.confirmations >= 1)) {
@@ -825,9 +829,6 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
         'The SSP offers an instant static deposit plan that waits for no confirmation.'
       )
     }
-
-    const [plan] = [...quote.fulfillmentPlans]
-      .sort((first, second) => first.confirmations - second.confirmations)
 
     if (maxFeeSats !== undefined && quote.claimFeeSats > maxFeeSats) {
       throw new StaticDepositFeeExceededError(
@@ -841,7 +842,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
 
     const { claimId } = await this._wallet.claimInstantStaticDeposit({
       quote: sspQuote,
-      plan,
+      plan: quote.fulfillmentPlans[0],
       transactionId: quote.transactionId,
       outputIndex: quote.outputIndex
     })
@@ -851,8 +852,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
       transactionId: quote.transactionId,
       outputIndex: quote.outputIndex,
       creditAmountSats: quote.creditAmountSats,
-      claimFeeSats: quote.claimFeeSats,
-      confirmations: plan.confirmations
+      claimFeeSats: quote.claimFeeSats
     }
   }
 
@@ -1108,7 +1108,8 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    * @private
    * @param {InstantStaticDepositQuoteOptions} options - The quote options.
    * @returns {Promise<{ sspQuote: import('@buildonspark/spark-sdk/types').StaticDepositQuote, quote: InstantStaticDepositQuote }>} The SSP's own quote, to claim with, and its checked summary.
-   * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+   * @throws {ValueError} If the transaction ID or output index is invalid.
+   * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
    */
   async _getInstantStaticDepositQuote (options) {
     this._validateStaticDepositStatusOptions(options)
@@ -1120,14 +1121,14 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
       (options.outputIndex === undefined || sspQuote.outputIndex === options.outputIndex)
 
     if (!isRequestedOutpoint) {
-      throw new ValueError('The SSP quoted a static deposit other than the requested one.')
+      throw new SspSanityError('The SSP quoted a static deposit other than the requested one.')
     }
 
     const depositAmountSats = getAmountInSats(sspQuote.depositAmount)
     const creditAmountSats = getAmountInSats(sspQuote.creditAmount)
 
     if (creditAmountSats > depositAmountSats) {
-      throw new ValueError('The SSP quoted a credit larger than the static deposit.')
+      throw new SspSanityError('The SSP quoted a credit larger than the static deposit.')
     }
 
     return {

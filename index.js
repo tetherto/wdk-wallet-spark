@@ -84,5 +84,7 @@ export { default as WalletAccountSpark } from './src/wallet-account-spark.js'
 export {
   InstantStaticDepositNotClaimableError,
   LightningPaymentError,
+  NoFulfillmentPlanError,
+  SspSanityError,
   StaticDepositFeeExceededError
 } from './src/errors.js'

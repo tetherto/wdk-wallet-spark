@@ -13,6 +13,8 @@ import {
   WalletAccountReadOnlySpark,
   InstantStaticDepositNotClaimableError,
   LightningPaymentError,
+  NoFulfillmentPlanError,
+  SspSanityError,
   StaticDepositFeeExceededError
 } from '../index.js'
 
@@ -1481,7 +1483,7 @@ describe('WalletAccountSpark', () => {
       sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({ quote }))
 
       await expect(account.getInstantStaticDepositQuote({ txId: 'dummy-transaction-id', outputIndex: 1 }))
-        .rejects.toThrow(ValueError)
+        .rejects.toThrow(SspSanityError)
     })
   })
 
@@ -1490,7 +1492,7 @@ describe('WalletAccountSpark', () => {
       sparkWallet.claimInstantStaticDeposit = jest.fn().mockResolvedValue({ claimId: 'dummy-claim-id' })
     })
 
-    test('should claim the one-confirmation plan of the quote', async () => {
+    test('should claim the quoted deposit', async () => {
       const sspQuote = getInstantQuote()
       sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(sspQuote)
 
@@ -1508,27 +1510,21 @@ describe('WalletAccountSpark', () => {
         transactionId: 'dummy-transaction-id',
         outputIndex: 1,
         creditAmountSats: 9_750,
-        claimFeeSats: 250,
-        confirmations: 1
+        claimFeeSats: 250
       })
     })
 
-    test('should claim the plan with the fewest confirmations', async () => {
-      const threeConfirmationsPlan = { ...ONE_CONFIRMATION_PLAN, id: 'plan-3', confirmations: 3 }
-      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({
-        fulfillmentPlans: [threeConfirmationsPlan, ONE_CONFIRMATION_PLAN]
-      }))
+    test('should claim when the options are null', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote())
 
       await account.claimInstantStaticDeposit('dummy-transaction-id', null)
 
-      expect(sparkWallet.claimInstantStaticDeposit).toHaveBeenCalledWith(
-        expect.objectContaining({ plan: ONE_CONFIRMATION_PLAN })
-      )
+      expect(sparkWallet.claimInstantStaticDeposit).toHaveBeenCalled()
     })
 
     test('should not claim while the SSP offers a zero-confirmation plan', async () => {
       sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({
-        fulfillmentPlans: [{ ...ONE_CONFIRMATION_PLAN, id: 'plan-0', confirmations: 0 }, ONE_CONFIRMATION_PLAN]
+        fulfillmentPlans: [{ ...ONE_CONFIRMATION_PLAN, confirmations: 0 }, ONE_CONFIRMATION_PLAN]
       }))
 
       const promise = account.claimInstantStaticDeposit('dummy-transaction-id')
@@ -1545,7 +1541,7 @@ describe('WalletAccountSpark', () => {
         fulfillmentPlans: []
       }))
 
-      await expect(account.claimInstantStaticDeposit('dummy-transaction-id')).rejects.toThrow(ValueError)
+      await expect(account.claimInstantStaticDeposit('dummy-transaction-id')).rejects.toThrow(NoFulfillmentPlanError)
 
       expect(sparkWallet.claimInstantStaticDeposit).not.toHaveBeenCalled()
     })
@@ -1580,7 +1576,6 @@ describe('WalletAccountSpark', () => {
       })
       expect(sparkWallet.claimInstantStaticDeposit).not.toHaveBeenCalled()
     })
-
   })
 
   describe('refundStaticDeposit', () => {

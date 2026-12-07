@@ -57,4 +57,4 @@ export type CreateSatsInvoiceOptions = import("./src/wallet-account-spark.js").C
 export type CreateTokensInvoiceOptions = import("./src/wallet-account-spark.js").CreateTokensInvoiceOptions;
 export type SparkInvoice = import("./src/wallet-account-spark.js").SparkInvoice;
 export type LightningPaymentErrorOptions = import("./src/errors.js").LightningPaymentErrorOptions;
-export { InstantStaticDepositNotClaimableError, LightningPaymentError, StaticDepositFeeExceededError } from "./src/errors.js";
+export { InstantStaticDepositNotClaimableError, LightningPaymentError, NoFulfillmentPlanError, SspSanityError, StaticDepositFeeExceededError } from "./src/errors.js";

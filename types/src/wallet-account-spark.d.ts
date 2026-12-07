@@ -197,16 +197,17 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      *
      * @param {InstantStaticDepositQuoteOptions} options - The quote options.
      * @returns {Promise<InstantStaticDepositQuote>} The instant static-deposit quote.
-     * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+     * @throws {ValueError} If the transaction ID or output index is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
      */
     getInstantStaticDepositQuote(options: InstantStaticDepositQuoteOptions): Promise<InstantStaticDepositQuote>;
     /**
      * Claims a static deposit through the SSP's instant flow. It uses the same static
      * deposit address as `claimStaticDeposit`.
      *
-     * The claim is refused while the SSP offers a plan that waits for no confirmation, as
-     * the deposit could still be replaced on chain and the claim request does not tell the
-     * SSP which plan was chosen. Otherwise the plan with the fewest confirmations is used.
+     * The SSP chooses which of the quote's fulfillment plans it runs, so the claim is
+     * refused while any of them waits for no confirmation: the deposit could still be
+     * replaced on chain.
      *
      * Claiming hands over the deposit's secret key and cannot be undone, so a quote that
      * is for another outpoint, or whose amounts are not plain satoshis, is refused.
@@ -214,7 +215,9 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      * @param {string} txId - The transaction id of the deposit.
      * @param {ClaimInstantStaticDepositOptions} [options] - Optional claim constraints.
      * @returns {Promise<ClaimInstantStaticDepositResult>} The claim created by the SSP.
-     * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid, or the SSP's quote is for another outpoint, malformed or without a fulfillment plan.
+     * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
+     * @throws {NoFulfillmentPlanError} If the SSP quotes no fulfillment plan.
      * @throws {InstantStaticDepositNotClaimableError} If the SSP offers a plan that waits for no confirmation.
      * @throws {StaticDepositFeeExceededError} If the claim fee exceeds the approved maximum.
      */
@@ -357,7 +360,8 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      * @private
      * @param {InstantStaticDepositQuoteOptions} options - The quote options.
      * @returns {Promise<{ sspQuote: import('@buildonspark/spark-sdk/types').StaticDepositQuote, quote: InstantStaticDepositQuote }>} The SSP's own quote, to claim with, and its checked summary.
-     * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+     * @throws {ValueError} If the transaction ID or output index is invalid.
+     * @throws {SspSanityError} If the SSP's quote is for another outpoint or malformed.
      */
     private _getInstantStaticDepositQuote;
     /** @private */
@@ -499,10 +503,6 @@ export type ClaimInstantStaticDepositResult = {
      * - The claim fee (deposit minus credit), in satoshis.
      */
     claimFeeSats: number;
-    /**
-     * - The confirmations the claimed fulfillment plan waits for.
-     */
-    confirmations: number;
 };
 export type GetStaticDepositStatusOptions = {
     /**
