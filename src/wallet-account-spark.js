@@ -24,6 +24,7 @@ import Bip44SparkSigner from './bip-44/spark-signer.js'
 import { BIP_44_LBTC_DERIVATION_PATH_PREFIX } from './bip-44/hd-keys-generator.js'
 
 import {
+  InstantStaticDepositNotClaimableError,
   LightningPaymentError,
   StaticDepositFeeExceededError
 } from './errors.js'
@@ -63,6 +64,7 @@ import {
 
 /** @typedef {import('@buildonspark/spark-sdk/types').ClaimStaticDepositOutput} ClaimStaticDepositResult */
 /** @typedef {import('@buildonspark/spark-sdk/types').StaticDepositQuoteOutput} StaticDepositQuoteOutput */
+/** @typedef {import('@buildonspark/spark-sdk/types').InstantStaticDepositPlan} InstantStaticDepositPlan */
 
 /**
  * @typedef {Object} ClaimStaticDepositQuoteOptions
@@ -81,6 +83,38 @@ import {
 /**
  * @typedef {Object} ClaimStaticDepositOptions
  * @property {number} [maxFeeSats] - The maximum claim fee approved by the caller.
+ */
+
+/**
+ * @typedef {Object} InstantStaticDepositQuoteOptions
+ * @property {string} txId - The transaction ID of the deposit.
+ * @property {number} [outputIndex] - The output index of the deposit. The Spark SDK detects it when omitted.
+ */
+
+/**
+ * @typedef {Object} InstantStaticDepositQuote
+ * @property {string} transactionId - The transaction ID of the deposit.
+ * @property {number} outputIndex - The output index of the deposit.
+ * @property {number} depositAmountSats - The SSP-reported amount of the Bitcoin deposit output, in satoshis.
+ * @property {number} creditAmountSats - The SSP-quoted credit amount, in satoshis.
+ * @property {number} claimFeeSats - The claim fee (deposit minus credit), in satoshis.
+ * @property {InstantStaticDepositPlan[]} fulfillmentPlans - The SSP's fulfillment plans; each one states the confirmations it waits for.
+ */
+
+/**
+ * @typedef {Object} ClaimInstantStaticDepositOptions
+ * @property {number} [outputIndex] - The output index of the deposit. The Spark SDK detects it when omitted.
+ * @property {number} [maxFeeSats] - The maximum claim fee approved by the caller.
+ */
+
+/**
+ * @typedef {Object} ClaimInstantStaticDepositResult
+ * @property {string} claimId - The SSP claim ID.
+ * @property {string} transactionId - The transaction ID of the deposit.
+ * @property {number} outputIndex - The output index of the deposit.
+ * @property {number} creditAmountSats - The SSP-quoted credit amount, in satoshis.
+ * @property {number} claimFeeSats - The claim fee (deposit minus credit), in satoshis.
+ * @property {number} confirmations - The confirmations the claimed fulfillment plan waits for.
  */
 
 /**
@@ -187,6 +221,7 @@ const WALLET_TRANSFER_STATUS_COMPLETED = 'TRANSFER_STATUS_COMPLETED'
 const STATIC_DEPOSIT_STATUS_PAGE_SIZE = 50
 const STATIC_DEPOSIT_STATUS_MAX_PAGES = 100
 const SPARK_USER_REQUEST_TYPE_CLAIM_STATIC_DEPOSIT = 'CLAIM_STATIC_DEPOSIT'
+const CURRENCY_UNIT_SATOSHI = 'SATOSHI'
 
 const CLAIM_STATIC_DEPOSIT_STATUS = Object.freeze({
   CREATED: 'CREATED',
@@ -214,6 +249,21 @@ function isExpiredOrReturnedStatus (status) {
 
 function isCreditAmountInSats (amount) {
   return Number.isSafeInteger(amount) && amount > 0
+}
+
+/**
+ * Returns the value of an SSP-quoted amount, refusing anything but plain satoshis.
+ *
+ * @param {import('@buildonspark/spark-sdk/types').CurrencyAmount} amount - The SSP-quoted amount.
+ * @returns {number} The amount, in satoshis.
+ * @throws {ValueError} If the amount is not a safe positive integer number of satoshis.
+ */
+function getAmountInSats (amount) {
+  if (amount?.originalUnit !== CURRENCY_UNIT_SATOSHI || !isCreditAmountInSats(amount.originalValue)) {
+    throw new ValueError('The SSP quoted an amount that is not a safe positive integer number of satoshis.')
+  }
+
+  return amount.originalValue
 }
 
 function isOutputIndex (outputIndex) {
@@ -723,6 +773,90 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
   }
 
   /**
+   * Gets the SSP's instant quote for a static deposit.
+   *
+   * Unlike `getClaimStaticDepositQuote`, the quote carries the deposit amount, so the
+   * claim fee needs no caller-provided amount, and fulfillment plans that tell how many
+   * confirmations the SSP waits for before crediting the deposit.
+   *
+   * @param {InstantStaticDepositQuoteOptions} options - The quote options.
+   * @returns {Promise<InstantStaticDepositQuote>} The instant static-deposit quote.
+   * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+   */
+  async getInstantStaticDepositQuote (options) {
+    const { quote } = await this._getInstantStaticDepositQuote(options)
+
+    return quote
+  }
+
+  /**
+   * Claims a static deposit through the SSP's instant flow. It uses the same static
+   * deposit address as `claimStaticDeposit`.
+   *
+   * The claim is refused while the SSP offers a plan that waits for no confirmation, as
+   * the deposit could still be replaced on chain and the claim request does not tell the
+   * SSP which plan was chosen. Otherwise the plan with the fewest confirmations is used.
+   *
+   * Claiming hands over the deposit's secret key and cannot be undone, so a quote that
+   * is for another outpoint, or whose amounts are not plain satoshis, is refused.
+   *
+   * @param {string} txId - The transaction id of the deposit.
+   * @param {ClaimInstantStaticDepositOptions} [options] - Optional claim constraints.
+   * @returns {Promise<ClaimInstantStaticDepositResult>} The claim created by the SSP.
+   * @throws {ValueError} If the transaction ID, output index or maximum fee is invalid, or the SSP's quote is for another outpoint, malformed or without a fulfillment plan.
+   * @throws {InstantStaticDepositNotClaimableError} If the SSP offers a plan that waits for no confirmation.
+   * @throws {StaticDepositFeeExceededError} If the claim fee exceeds the approved maximum.
+   */
+  async claimInstantStaticDeposit (txId, options) {
+    const { outputIndex, maxFeeSats } = options ?? {}
+
+    if (maxFeeSats !== undefined && !(Number.isSafeInteger(maxFeeSats) && maxFeeSats >= 0)) {
+      throw new ValueError('The maximum static deposit claim fee must be a safe non-negative integer.')
+    }
+
+    const { quote, sspQuote } = await this._getInstantStaticDepositQuote({ txId, outputIndex })
+
+    if (quote.fulfillmentPlans.length === 0) {
+      throw new ValueError('The SSP quoted no fulfillment plan for the static deposit.')
+    }
+
+    if (!quote.fulfillmentPlans.every(plan => plan.confirmations >= 1)) {
+      throw new InstantStaticDepositNotClaimableError(
+        'The SSP offers an instant static deposit plan that waits for no confirmation.'
+      )
+    }
+
+    const [plan] = [...quote.fulfillmentPlans]
+      .sort((first, second) => first.confirmations - second.confirmations)
+
+    if (maxFeeSats !== undefined && quote.claimFeeSats > maxFeeSats) {
+      throw new StaticDepositFeeExceededError(
+        'The static deposit claim fee exceeds the approved maximum.',
+        {
+          claimFeeSats: quote.claimFeeSats,
+          maxFeeSats
+        }
+      )
+    }
+
+    const { claimId } = await this._wallet.claimInstantStaticDeposit({
+      quote: sspQuote,
+      plan,
+      transactionId: quote.transactionId,
+      outputIndex: quote.outputIndex
+    })
+
+    return {
+      claimId,
+      transactionId: quote.transactionId,
+      outputIndex: quote.outputIndex,
+      creditAmountSats: quote.creditAmountSats,
+      claimFeeSats: quote.claimFeeSats,
+      confirmations: plan.confirmations
+    }
+  }
+
+  /**
    * Refunds a deposit made to a static deposit address back to a specified Bitcoin address.
    * The fee rate must be less than 150 sats per vbyte, and the resulting transaction fee
    * must be at least 194 satoshis.
@@ -964,6 +1098,48 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
 
     if (options.outputIndex !== undefined && !isOutputIndex(options.outputIndex)) {
       throw new ValueError('The static deposit output index must be a safe non-negative integer.')
+    }
+  }
+
+  /**
+   * Gets the SSP's instant quote for a static deposit and checks it is for the requested
+   * outpoint, with amounts in plain satoshis.
+   *
+   * @private
+   * @param {InstantStaticDepositQuoteOptions} options - The quote options.
+   * @returns {Promise<{ sspQuote: import('@buildonspark/spark-sdk/types').StaticDepositQuote, quote: InstantStaticDepositQuote }>} The SSP's own quote, to claim with, and its checked summary.
+   * @throws {ValueError} If the transaction ID or output index is invalid, or the SSP's quote is for another outpoint or malformed.
+   */
+  async _getInstantStaticDepositQuote (options) {
+    this._validateStaticDepositStatusOptions(options)
+
+    const { quote: sspQuote, fulfillmentPlans } =
+      await this._wallet.getInstantStaticDepositQuote(options.txId, options.outputIndex)
+
+    const isRequestedOutpoint = isSameTransactionId(sspQuote.transactionId, options.txId) &&
+      (options.outputIndex === undefined || sspQuote.outputIndex === options.outputIndex)
+
+    if (!isRequestedOutpoint) {
+      throw new ValueError('The SSP quoted a static deposit other than the requested one.')
+    }
+
+    const depositAmountSats = getAmountInSats(sspQuote.depositAmount)
+    const creditAmountSats = getAmountInSats(sspQuote.creditAmount)
+
+    if (creditAmountSats > depositAmountSats) {
+      throw new ValueError('The SSP quoted a credit larger than the static deposit.')
+    }
+
+    return {
+      sspQuote,
+      quote: {
+        transactionId: sspQuote.transactionId,
+        outputIndex: sspQuote.outputIndex,
+        depositAmountSats,
+        creditAmountSats,
+        claimFeeSats: depositAmountSats - creditAmountSats,
+        fulfillmentPlans
+      }
     }
   }
 

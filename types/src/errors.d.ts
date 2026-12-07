@@ -1,3 +1,8 @@
+/** @typedef {import('uuidv7').UUID} UUID */
+/**
+ * @typedef {Object} LightningPaymentErrorOptions
+ * @property {UUID} transferId - The Spark transfer id the failed payment was sent with.
+ */
 /**
  * A Lightning payment that did not complete, carrying the Spark transfer id it was sent with.
  *
@@ -20,6 +25,11 @@ export class LightningPaymentError extends WdkError {
     transferId: UUID;
 }
 /**
+ * @typedef {Object} StaticDepositFeeExceededErrorOptions
+ * @property {number} claimFeeSats - The exact fee quoted by the Spark SDK.
+ * @property {number} maxFeeSats - The maximum fee approved by the caller.
+ */
+/**
  * A static-deposit claim whose exact fee exceeds the caller's approved maximum.
  */
 export class StaticDepositFeeExceededError extends MaximumFeeExceededError {
@@ -29,6 +39,20 @@ export class StaticDepositFeeExceededError extends MaximumFeeExceededError {
     claimFeeSats: number;
     /** @type {number} */
     maxFeeSats: number;
+}
+/**
+ * An instant static-deposit claim refused because the SSP offers a plan that waits for
+ * no confirmation.
+ */
+export class InstantStaticDepositNotClaimableError extends WdkError {
+    /**
+     * Creates a new instant static-deposit not claimable error.
+     *
+     * @param {string} message - The error's message.
+     */
+    constructor(message: string);
+    /** @type {'INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE'} */
+    code: "INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE";
 }
 export type UUID = import("uuidv7").UUID;
 export type LightningPaymentErrorOptions = {

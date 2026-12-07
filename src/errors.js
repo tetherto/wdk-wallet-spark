@@ -80,3 +80,23 @@ export class StaticDepositFeeExceededError extends MaximumFeeExceededError {
     this.maxFeeSats = options.maxFeeSats
   }
 }
+
+/**
+ * An instant static-deposit claim refused because the SSP offers a plan that waits for
+ * no confirmation.
+ */
+export class InstantStaticDepositNotClaimableError extends WdkError {
+  /**
+   * Creates a new instant static-deposit not claimable error.
+   *
+   * @param {string} message - The error's message.
+   */
+  constructor (message) {
+    super(message)
+
+    this.name = 'InstantStaticDepositNotClaimableError'
+
+    /** @type {'INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE'} */
+    this.code = 'INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE'
+  }
+}

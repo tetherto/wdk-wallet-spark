@@ -11,6 +11,7 @@ import { MaximumFeeExceededError, ProviderError, ProviderErrorReason, Unsupporte
 import {
   WalletAccountSpark,
   WalletAccountReadOnlySpark,
+  InstantStaticDepositNotClaimableError,
   LightningPaymentError,
   StaticDepositFeeExceededError
 } from '../index.js'
@@ -28,6 +29,30 @@ const ACCOUNT = {
   keyPair: {
     privateKey: 'd5d117a4be53b177b4ba48fc709539e37e24e72d4a90f1d47daf309ec3e8ae7b',
     publicKey: '02eda86793ac263f053b14e6ea92e7c2050951ab13ada0f1405919734fe45bdc15'
+  }
+}
+
+const ONE_CONFIRMATION_PLAN = {
+  id: 'plan-1',
+  amount: { originalValue: 9_750, originalUnit: 'SATOSHI' },
+  confirmations: 1,
+  status: 'PENDING',
+  transferSparkId: null
+}
+
+function getInstantQuote ({ quote, fulfillmentPlans = [ONE_CONFIRMATION_PLAN] } = {}) {
+  return {
+    quote: {
+      id: 'quote-id',
+      network: 'MAINNET',
+      transactionId: 'dummy-transaction-id',
+      outputIndex: 1,
+      depositAmount: { originalValue: 10_000, originalUnit: 'SATOSHI' },
+      creditAmount: { originalValue: 9_750, originalUnit: 'SATOSHI' },
+      quoteSignature: 'dummy-quote-signature',
+      ...quote
+    },
+    fulfillmentPlans
   }
 }
 
@@ -1408,6 +1433,152 @@ describe('WalletAccountSpark', () => {
       await expect(account.claimStaticDeposit('dummy-transaction-id', {
         maxFeeSats: 250
       })).rejects.toBe(sdkError)
+    })
+
+  })
+
+  describe('getInstantStaticDepositQuote', () => {
+    test('should return the quote with its amounts in satoshis and its fulfillment plans', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote())
+
+      const result = await account.getInstantStaticDepositQuote({ txId: 'dummy-transaction-id' })
+
+      expect(sparkWallet.getInstantStaticDepositQuote).toHaveBeenCalledWith('dummy-transaction-id', undefined)
+      expect(result).toEqual({
+        transactionId: 'dummy-transaction-id',
+        outputIndex: 1,
+        depositAmountSats: 10_000,
+        creditAmountSats: 9_750,
+        claimFeeSats: 250,
+        fulfillmentPlans: [ONE_CONFIRMATION_PLAN]
+      })
+    })
+
+    test('should pass an explicit output index to the Spark SDK', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote())
+
+      await account.getInstantStaticDepositQuote({ txId: 'dummy-transaction-id', outputIndex: 1 })
+
+      expect(sparkWallet.getInstantStaticDepositQuote).toHaveBeenCalledWith('dummy-transaction-id', 1)
+    })
+
+    test('should throw if the transaction id is empty', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn()
+
+      await expect(account.getInstantStaticDepositQuote({ txId: '' })).rejects.toThrow(ValueError)
+
+      expect(sparkWallet.getInstantStaticDepositQuote).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['another transaction', { transactionId: 'another-transaction-id' }],
+      ['another output', { outputIndex: 0 }],
+      ['a credit that is not in satoshis', { creditAmount: { originalValue: 9_750, originalUnit: 'MILLISATOSHI' } }],
+      ['a fractional credit', { creditAmount: { originalValue: 9_750.5, originalUnit: 'SATOSHI' } }],
+      ['a credit larger than the deposit', { creditAmount: { originalValue: 10_001, originalUnit: 'SATOSHI' } }],
+      ['a missing deposit amount', { depositAmount: undefined }]
+    ])('should throw if the SSP quotes %s', async (_, quote) => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({ quote }))
+
+      await expect(account.getInstantStaticDepositQuote({ txId: 'dummy-transaction-id', outputIndex: 1 }))
+        .rejects.toThrow(ValueError)
+    })
+  })
+
+  describe('claimInstantStaticDeposit', () => {
+    beforeEach(() => {
+      sparkWallet.claimInstantStaticDeposit = jest.fn().mockResolvedValue({ claimId: 'dummy-claim-id' })
+    })
+
+    test('should claim the one-confirmation plan of the quote', async () => {
+      const sspQuote = getInstantQuote()
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(sspQuote)
+
+      const result = await account.claimInstantStaticDeposit('dummy-transaction-id')
+
+      expect(sparkWallet.getInstantStaticDepositQuote).toHaveBeenCalledWith('dummy-transaction-id', undefined)
+      expect(sparkWallet.claimInstantStaticDeposit).toHaveBeenCalledWith({
+        quote: sspQuote.quote,
+        plan: ONE_CONFIRMATION_PLAN,
+        transactionId: 'dummy-transaction-id',
+        outputIndex: 1
+      })
+      expect(result).toEqual({
+        claimId: 'dummy-claim-id',
+        transactionId: 'dummy-transaction-id',
+        outputIndex: 1,
+        creditAmountSats: 9_750,
+        claimFeeSats: 250,
+        confirmations: 1
+      })
+    })
+
+    test('should claim the plan with the fewest confirmations', async () => {
+      const threeConfirmationsPlan = { ...ONE_CONFIRMATION_PLAN, id: 'plan-3', confirmations: 3 }
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({
+        fulfillmentPlans: [threeConfirmationsPlan, ONE_CONFIRMATION_PLAN]
+      }))
+
+      await account.claimInstantStaticDeposit('dummy-transaction-id', null)
+
+      expect(sparkWallet.claimInstantStaticDeposit).toHaveBeenCalledWith(
+        expect.objectContaining({ plan: ONE_CONFIRMATION_PLAN })
+      )
+    })
+
+    test('should not claim while the SSP offers a zero-confirmation plan', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({
+        fulfillmentPlans: [{ ...ONE_CONFIRMATION_PLAN, id: 'plan-0', confirmations: 0 }, ONE_CONFIRMATION_PLAN]
+      }))
+
+      const promise = account.claimInstantStaticDeposit('dummy-transaction-id')
+
+      await expect(promise).rejects.toThrow(InstantStaticDepositNotClaimableError)
+      await expect(promise).rejects.toMatchObject({
+        code: 'INSTANT_STATIC_DEPOSIT_NOT_CLAIMABLE'
+      })
+      expect(sparkWallet.claimInstantStaticDeposit).not.toHaveBeenCalled()
+    })
+
+    test('should not claim a quote without a fulfillment plan', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote({
+        fulfillmentPlans: []
+      }))
+
+      await expect(account.claimInstantStaticDeposit('dummy-transaction-id')).rejects.toThrow(ValueError)
+
+      expect(sparkWallet.claimInstantStaticDeposit).not.toHaveBeenCalled()
+    })
+
+    test.each([NaN, -1, 1.5, '250'])('should throw if the maximum fee is %p', async (maxFeeSats) => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn()
+
+      await expect(account.claimInstantStaticDeposit('dummy-transaction-id', { maxFeeSats }))
+        .rejects.toThrow(ValueError)
+
+      expect(sparkWallet.getInstantStaticDepositQuote).not.toHaveBeenCalled()
+    })
+
+    test('should claim when the fee equals the approved maximum', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote())
+
+      await account.claimInstantStaticDeposit('dummy-transaction-id', { maxFeeSats: 250 })
+
+      expect(sparkWallet.claimInstantStaticDeposit).toHaveBeenCalled()
+    })
+
+    test('should not claim when the fee exceeds the approved maximum', async () => {
+      sparkWallet.getInstantStaticDepositQuote = jest.fn().mockResolvedValue(getInstantQuote())
+
+      const promise = account.claimInstantStaticDeposit('dummy-transaction-id', { maxFeeSats: 249 })
+
+      await expect(promise).rejects.toThrow(StaticDepositFeeExceededError)
+      await expect(promise).rejects.toMatchObject({
+        code: 'STATIC_DEPOSIT_FEE_EXCEEDED',
+        claimFeeSats: 250,
+        maxFeeSats: 249
+      })
+      expect(sparkWallet.claimInstantStaticDeposit).not.toHaveBeenCalled()
     })
 
   })
