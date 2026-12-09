@@ -437,15 +437,6 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
   }
 
   /**
-   * The derivation path's index of this account.
-   *
-   * @type {number}
-   */
-  get index () {
-    return this._signer.index
-  }
-
-  /**
    * The derivation path of this account (see [BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki)).
    *
    * @type {string}
@@ -453,7 +444,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
   get path () {
     const networkId = Network[this._wallet.config.config.network]
 
-    return `${BIP_44_LBTC_DERIVATION_PATH_PREFIX}/${networkId}'/0/${this.index}`
+    return `${BIP_44_LBTC_DERIVATION_PATH_PREFIX}/${networkId}'/0/${this._signer.index}`
   }
 
   /**

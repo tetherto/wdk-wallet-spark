@@ -64,11 +64,6 @@ describe('WalletAccountSpark Integration Tests (REGTEST)', () => {
   })
 
   describe('Wallet Initialization', () => {
-    test('should initialize wallet and get account', async () => {
-      expect(account1).toBeDefined()
-      expect(account1.index).toBe(0)
-    })
-
     test('should have correct derivation path format', async () => {
       // Path format: m/44'/998'/{networkId}'/0/{index}
       expect(account1.path).toMatch(/^m\/44'\/998'\/\d+'\/0\/0$/)
