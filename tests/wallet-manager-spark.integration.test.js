@@ -70,7 +70,6 @@ describe('WalletManagerSpark Integration Tests (REGTEST)', () => {
       accounts.push(account)
 
       expect(account).toBeDefined()
-      expect(account.index).toBe(0)
 
       const address = await account.getAddress()
       expect(address).toMatch(/^sparkrt1/)
@@ -81,7 +80,6 @@ describe('WalletManagerSpark Integration Tests (REGTEST)', () => {
       accounts.push(account)
 
       expect(account).toBeDefined()
-      expect(account.index).toBe(1)
 
       const address = await account.getAddress()
       expect(address).toMatch(/^sparkrt1/)

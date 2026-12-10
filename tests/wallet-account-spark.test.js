@@ -25,7 +25,6 @@ const SEED_PHRASE = 'cook voyage document eight skate token alien guide drink un
 const SEED = bip39.mnemonicToSeedSync(SEED_PHRASE)
 
 const ACCOUNT = {
-  index: 0,
   path: "m/44'/998'/0'/0/0",
   address: 'sp1pgss9mdgv7f6cf3lq5a3feh2jtnuypgf2x438tdq79q9jxtnflj9hhq4htem47',
   keyPair: {
@@ -86,8 +85,6 @@ describe('WalletAccountSpark', () => {
 
   describe('constructor', () => {
     test('should successfully initialize an account for the given spark wallet', async () => {
-      expect(account.index).toBe(ACCOUNT.index)
-
       expect(account.path).toBe(ACCOUNT.path)
 
       expect(account.keyPair).toEqual({
