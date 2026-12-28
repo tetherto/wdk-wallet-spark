@@ -13,9 +13,6 @@
 // limitations under the License.
 'use strict'
 
-// eslint-disable-next-line camelcase
-import { sodium_memzero } from 'sodium-universal'
-
 import Bip44HDKeysGenerator from './hd-keys-generator.js'
 
 import { DefaultSparkSigner } from '#libs/spark-sdk'
@@ -33,11 +30,11 @@ export default class Bip44SparkSigner extends DefaultSparkSigner {
   }
 
   dispose () {
-    if (this.identityKey?.privateKey) sodium_memzero(this.identityKey.privateKey)
-    if (this.signingKey?.privateKey) sodium_memzero(this.signingKey.privateKey)
-    if (this.depositKey?.privateKey) sodium_memzero(this.depositKey.privateKey)
-    if (this.staticDepositKey?.privateKey) sodium_memzero(this.staticDepositKey.privateKey)
-    if (this.htlcPreimageKey?.privateKey) sodium_memzero(this.htlcPreimageKey.privateKey)
+    if (this.identityKey?.privateKey) this.identityKey.privateKey.fill(0)
+    if (this.signingKey?.privateKey) this.signingKey.privateKey.fill(0)
+    if (this.depositKey?.privateKey) this.depositKey.privateKey.fill(0)
+    if (this.staticDepositKey?.privateKey) this.staticDepositKey.privateKey.fill(0)
+    if (this.htlcPreimageKey?.privateKey) this.htlcPreimageKey.privateKey.fill(0)
 
     this.identityKey.privateKey = undefined
     this.signingKey = undefined
