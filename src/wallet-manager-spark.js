@@ -28,6 +28,7 @@ export default class WalletManagerSpark extends WalletManager {
    *
    * @param {string | Uint8Array} seed - A [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) mnemonic seed phrase, or a raw BIP-32 master seed (16-64 bytes).
    * @param {SparkWalletConfig} [config] - The configuration object.
+   * @throws {ValueError} If the configured network is unknown.
    */
   constructor (seed, config = {}) {
     super(seed, config)
@@ -50,6 +51,7 @@ export default class WalletManagerSpark extends WalletManager {
    * const account = await wallet.getAccount(1);
    * @param {number} index - The index of the account to get (default: 0).
    * @returns {Promise<WalletAccountSpark>} The account.
+   * @throws {ValueError} If the account is already open on another network.
    */
   async getAccount (index = 0) {
     if (!this._accounts[index]) {

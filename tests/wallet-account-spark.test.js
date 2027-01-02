@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
 import { SparkWallet, SparkRequestError, SparkValidationError } from '@buildonspark/spark-sdk'
 
@@ -56,6 +56,57 @@ function getInstantQuote ({ quote, fulfillmentPlans = [ONE_CONFIRMATION_PLAN] } 
     fulfillmentPlans
   }
 }
+
+describe('WalletAccountSpark.at', () => {
+  let getOrCreateWallet
+
+  function mockOpenWallet (network) {
+    getOrCreateWallet.mockResolvedValue({
+      wallet: { config: { signer: {}, getNetworkType: () => network } }
+    })
+  }
+
+  beforeEach(() => {
+    getOrCreateWallet = jest.spyOn(SparkWallet, 'getOrCreateWallet')
+  })
+
+  afterEach(() => {
+    getOrCreateWallet.mockRestore()
+  })
+
+  test('should open a mainnet wallet when the network is omitted', async () => {
+    mockOpenWallet('MAINNET')
+
+    const account = await WalletAccountSpark.at(SEED, 0)
+
+    expect(account).toBeInstanceOf(WalletAccountSpark)
+    expect(getOrCreateWallet.mock.calls[0][0].options.network).toBe('MAINNET')
+  })
+
+  test('should open a wallet on the given network', async () => {
+    mockOpenWallet('REGTEST')
+
+    const account = await WalletAccountSpark.at(SEED, 0, { network: 'REGTEST' })
+
+    expect(account).toBeInstanceOf(WalletAccountSpark)
+    expect(getOrCreateWallet.mock.calls[0][0].options.network).toBe('REGTEST')
+  })
+
+  test.each(['', null, 'regtest', 'testnett'])('should throw without opening a wallet if the network is %p', async (network) => {
+    mockOpenWallet('MAINNET')
+
+    await expect(WalletAccountSpark.at(SEED, 0, { network })).rejects.toThrow(ValueError)
+
+    expect(getOrCreateWallet).not.toHaveBeenCalled()
+  })
+
+  test.each(['TESTNET', 'SIGNET'])('should throw if the spark sdk returns a mainnet wallet for %s', async (network) => {
+    mockOpenWallet('MAINNET')
+
+    await expect(WalletAccountSpark.at(SEED, 0, { network }))
+      .rejects.toThrow(`Cannot open the account on ${network}: it is already open on MAINNET.`)
+  })
+})
 
 describe('WalletAccountSpark', () => {
   let sparkWallet,

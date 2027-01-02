@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from '@jest/globals'
 
-import { UnsupportedOperationError } from '@tetherto/wdk-wallet'
+import { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
 import WalletManagerSpark, { WalletAccountSpark } from '../index.js'
 
@@ -17,6 +17,13 @@ describe('WalletManagerSpark', () => {
 
   afterEach(() => {
     wallet.dispose()
+  })
+
+  describe('constructor', () => {
+    test.each(['', null, 'regtest', 'testnett'])('should throw if the network is %p', (network) => {
+      expect(() => new WalletManagerSpark(SEED_PHRASE, { network })) // eslint-disable-line no-new
+        .toThrow(ValueError)
+    })
   })
 
   describe('getAccount', () => {
