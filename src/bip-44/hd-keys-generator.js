@@ -19,6 +19,31 @@ import { ValidationError } from '#libs/spark-sdk'
 
 export const BIP_44_LBTC_DERIVATION_PATH_PREFIX = "m/44'/998'"
 
+/**
+ * Derives an HD node along the given path, wiping every node it leaves behind, including the
+ * starting one, also when a step throws.
+ *
+ * @param {HDKey} node - The master node.
+ * @param {string} path - The absolute derivation path (e.g. "m/44'/998'/0'/0/0").
+ * @returns {HDKey} The HD node at the end of the path.
+ */
+function deriveAndScrub (node, path) {
+  for (const segment of path.split('/').slice(1)) {
+    let child
+
+    try {
+      child = node.derive(`m/${segment}`)
+    } finally {
+      node.wipePrivateData()
+      node.chainCode.fill(0)
+    }
+
+    node = child
+  }
+
+  return node
+}
+
 /** @internal */
 export default class Bip44HDKeysGenerator {
   constructor (index = 0) {
@@ -40,8 +65,10 @@ export default class Bip44HDKeysGenerator {
 
     const root = `${BIP_44_LBTC_DERIVATION_PATH_PREFIX}/${accountNumber}'/0/${this.index}`
 
+    const rootKey = deriveAndScrub(hdkey, root)
+
     const deriveAndValidate = (path) => {
-      const key = hdkey.derive(path)
+      const key = rootKey.derive(path)
       if (!key.privateKey || !key.publicKey) {
         throw new ValidationError('Failed to derive all required keys from seed', {
           field: 'derivedKeys'
@@ -50,11 +77,15 @@ export default class Bip44HDKeysGenerator {
       return key
     }
 
-    const identityKey = deriveAndValidate(root)
-    const signingKey = deriveAndValidate(`${root}/0'`)
-    const depositKey = deriveAndValidate(`${root}/1'`)
-    const staticDepositKey = deriveAndValidate(`${root}/2'`)
-    const htlcPreimageKey = deriveAndValidate(`${root}/3'`)
+    const identityKey = deriveAndValidate('m')
+    const signingKey = deriveAndValidate("m/0'")
+    const depositKey = deriveAndValidate("m/1'")
+    const staticDepositKey = deriveAndValidate("m/2'")
+    const htlcPreimageKey = deriveAndValidate("m/3'")
+
+    // Only the raw keys of these two nodes are returned.
+    identityKey.chainCode.fill(0)
+    depositKey.chainCode.fill(0)
 
     return {
       identityKey: {
