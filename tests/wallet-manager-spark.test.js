@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
-import { SparkReadonlyClient } from '@buildonspark/spark-sdk'
+import { SparkReadonlyClient, SparkWallet } from '@buildonspark/spark-sdk'
 
 import { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
@@ -44,6 +44,16 @@ describe('WalletManagerSpark', () => {
   })
 
   describe('getAccount', () => {
+    test('should throw if the account is already open on another network', async () => {
+      jest.spyOn(SparkWallet, 'getOrCreateWallet').mockResolvedValue({
+        wallet: { config: { signer: {}, getNetworkType: () => 'MAINNET' } }
+      })
+
+      const testnetWallet = new WalletManagerSpark(SEED_PHRASE, { network: 'TESTNET' })
+
+      await expect(testnetWallet.getAccount(0)).rejects.toThrow(ValueError)
+    })
+
     test('should return the account at index 0 by default', async () => {
       const account = await wallet.getAccount()
 

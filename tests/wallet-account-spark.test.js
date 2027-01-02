@@ -89,6 +89,7 @@ describe('WalletAccountSpark.at', () => {
     const account = await WalletAccountSpark.at(SEED, 0, { network: 'REGTEST' })
 
     expect(account).toBeInstanceOf(WalletAccountSpark)
+    expect(account._config.network).toBe('REGTEST')
     expect(getOrCreateWallet.mock.calls[0][0].options.network).toBe('REGTEST')
   })
 
@@ -100,11 +101,17 @@ describe('WalletAccountSpark.at', () => {
     expect(getOrCreateWallet).not.toHaveBeenCalled()
   })
 
-  test.each(['TESTNET', 'SIGNET'])('should throw if the spark sdk returns a mainnet wallet for %s', async (network) => {
-    mockOpenWallet('MAINNET')
+  test.each([
+    ['TESTNET', 'MAINNET'],
+    ['SIGNET', 'MAINNET'],
+    ['MAINNET', 'LOCAL']
+  ])('should throw if %s is requested while the account is open on %s', async (network, openNetwork) => {
+    mockOpenWallet(openNetwork)
 
-    await expect(WalletAccountSpark.at(SEED, 0, { network }))
-      .rejects.toThrow(`Cannot open the account on ${network}: it is already open on MAINNET.`)
+    const promise = WalletAccountSpark.at(SEED, 0, { network })
+
+    await expect(promise).rejects.toThrow(ValueError)
+    await expect(promise).rejects.toThrow(`Cannot open the account on ${network}: it is already open on ${openNetwork}.`)
   })
 })
 
