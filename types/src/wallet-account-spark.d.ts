@@ -237,6 +237,10 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
     /**
      * Initiates a withdrawal to move funds from the Spark network to an on-chain Bitcoin address.
      *
+     * By default, the fee is deducted from `amountSats`, so the address receives `amountSats` minus the fee.
+     * Set `deductFeeFromWithdrawalAmount` to `false` to send the full `amountSats` and pay the fee from the
+     * rest of the wallet's balance. In that case, `amountSats` is required.
+     *
      * @param {WithdrawOptions} options - The withdrawal's options.
      * @returns {Promise<CoopExitRequest | null | undefined>} The withdrawal request details, or null/undefined if the request cannot be completed.
      * @throws {ValueError} If the withdraw max. fee option is set and the exit speed is not "FAST", "MEDIUM" or "SLOW".
