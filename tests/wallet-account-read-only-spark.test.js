@@ -25,10 +25,12 @@ const mockSparkScanClient = {
 
 const mockSparkScanConstructor = jest.fn().mockImplementation(() => mockSparkScanClient)
 
+const mockCreatePublic = jest.fn().mockReturnValue(mockClient)
+
 jest.unstable_mockModule('#libs/spark-sdk', () => ({
   ...sparkSdk,
   SparkReadonlyClient: {
-    createPublic: jest.fn().mockReturnValue(mockClient)
+    createPublic: mockCreatePublic
   }
 }))
 
@@ -60,6 +62,7 @@ describe('WalletAccountReadOnlySpark', () => {
       const account = new WalletAccountReadOnlySpark(ADDRESS, { network })
 
       expect(account._config.network).toBe(network)
+      expect(mockCreatePublic).toHaveBeenLastCalledWith({ network, log: false })
     })
 
     test.each(['', null, 'regtest', 'testnett', 'toString', '0', 0])('should throw if the network is %p', (network) => {

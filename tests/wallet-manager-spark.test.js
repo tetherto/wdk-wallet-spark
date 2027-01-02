@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from '@jest/globals'
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
+
+import { SparkReadonlyClient } from '@buildonspark/spark-sdk'
 
 import { UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
@@ -16,12 +18,27 @@ describe('WalletManagerSpark', () => {
   })
 
   afterEach(() => {
+    jest.restoreAllMocks()
+
     wallet.dispose()
   })
 
   describe('constructor', () => {
+    test('should read from mainnet when the network is omitted', () => {
+      const createPublic = jest.spyOn(SparkReadonlyClient, 'createPublic')
+
+      new WalletManagerSpark(SEED_PHRASE) // eslint-disable-line no-new
+
+      expect(createPublic).toHaveBeenCalledWith({ network: 'MAINNET', log: false })
+    })
+
     test.each(['', null, 'regtest', 'testnett'])('should throw if the network is %p', (network) => {
       expect(() => new WalletManagerSpark(SEED_PHRASE, { network })) // eslint-disable-line no-new
+        .toThrow(ValueError)
+    })
+
+    test('should throw if the network is unknown even when a client is given', () => {
+      expect(() => new WalletManagerSpark(SEED_PHRASE, { network: 'regtest', client: {} })) // eslint-disable-line no-new
         .toThrow(ValueError)
     })
   })
