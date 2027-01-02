@@ -400,6 +400,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    *
    * @param {SparkWallet} wallet - The underlying Spark wallet instance.
    * @param {SparkWalletConfig} [config] - The configuration object.
+   * @throws {ValueError} If the configured network is unknown.
    */
   constructor (wallet, config = {}) {
     super(undefined, config)
