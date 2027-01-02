@@ -1,6 +1,6 @@
 import { describe, beforeEach, expect, jest, test } from '@jest/globals'
 import * as sparkSdk from '#libs/spark-sdk'
-import { NoSuchElementError } from '@tetherto/wdk-wallet'
+import { NoSuchElementError, ValueError } from '@tetherto/wdk-wallet'
 
 const ADDRESS = 'sp1pgss9mdgv7f6cf3lq5a3feh2jtnuypgf2x438tdq79q9jxtnflj9hhq4htem47'
 
@@ -25,10 +25,12 @@ const mockSparkScanClient = {
 
 const mockSparkScanConstructor = jest.fn().mockImplementation(() => mockSparkScanClient)
 
+const mockCreatePublic = jest.fn().mockReturnValue(mockClient)
+
 jest.unstable_mockModule('#libs/spark-sdk', () => ({
   ...sparkSdk,
   SparkReadonlyClient: {
-    createPublic: jest.fn().mockReturnValue(mockClient)
+    createPublic: mockCreatePublic
   }
 }))
 
@@ -46,6 +48,31 @@ describe('WalletAccountReadOnlySpark', () => {
 
     account = new WalletAccountReadOnlySpark(ADDRESS, {
       network: 'MAINNET'
+    })
+  })
+
+  describe('constructor', () => {
+    test('should default to mainnet when the network is undefined', () => {
+      const account = new WalletAccountReadOnlySpark(ADDRESS, { network: undefined })
+
+      expect(account._config.network).toBe('MAINNET')
+    })
+
+    test.each(['MAINNET', 'TESTNET', 'SIGNET', 'REGTEST', 'LOCAL'])('should accept the %s network', (network) => {
+      const account = new WalletAccountReadOnlySpark(ADDRESS, { network })
+
+      expect(account._config.network).toBe(network)
+      expect(mockCreatePublic).toHaveBeenLastCalledWith({ network, log: false })
+    })
+
+    test.each(['', null, 'regtest', 'testnett', 'toString', '0', 0])('should throw if the network is %p', (network) => {
+      expect(() => new WalletAccountReadOnlySpark(ADDRESS, { network })) // eslint-disable-line no-new
+        .toThrow(ValueError)
+    })
+
+    test('should throw if the network is unknown even when a client is given', () => {
+      expect(() => new WalletAccountReadOnlySpark(ADDRESS, { network: 'regtest', client: mockClient })) // eslint-disable-line no-new
+        .toThrow(ValueError)
     })
   })
 

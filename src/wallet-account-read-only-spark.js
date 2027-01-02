@@ -14,13 +14,13 @@
 
 'use strict'
 
-import { WalletAccountReadOnly, NoSuchElementError } from '@tetherto/wdk-wallet'
+import { WalletAccountReadOnly, NoSuchElementError, ValueError } from '@tetherto/wdk-wallet'
 
 import { secp256k1 as curvesSecp256k1 } from '@noble/curves/secp256k1'
 import { hexToBytes } from '@noble/curves/utils'
 import { sha256 } from '@noble/hashes/sha2.js'
 
-import { SparkReadonlyClient, decodeSparkAddress } from '#libs/spark-sdk'
+import { Network, SparkReadonlyClient, decodeSparkAddress } from '#libs/spark-sdk'
 import { SparkScanClient } from '#libs/sparkscan-client'
 
 /** @typedef {import('@buildonspark/spark-sdk').NetworkType} NetworkType */
@@ -78,12 +78,29 @@ const TRANSFER_STATUS_RETURNED = 7
 
 export const DEFAULT_NETWORK = 'MAINNET'
 
+/**
+ * Resolves the configured network, falling back to mainnet only when it is undefined.
+ *
+ * @param {NetworkType} [network] - The network (default: "MAINNET").
+ * @returns {NetworkType} The network.
+ * @throws {ValueError} If the network is unknown.
+ */
+export function resolveNetwork (network = DEFAULT_NETWORK) {
+  // The enum also maps ids back to names, so only names that lead to an id are networks.
+  if (typeof Network[network] !== 'number') {
+    throw new ValueError(`Unknown network: '${network}'.`)
+  }
+
+  return network
+}
+
 export default class WalletAccountReadOnlySpark extends WalletAccountReadOnly {
   /**
    * Creates a new spark read-only wallet account.
    *
    * @param {string} address - The account's address.
    * @param {SparkWalletConfig} [config] - The configuration object.
+   * @throws {ValueError} If the configured network is unknown.
    */
   constructor (address, config = {}) {
     super(address)
@@ -96,7 +113,7 @@ export default class WalletAccountReadOnlySpark extends WalletAccountReadOnly {
      */
     this._config = {
       ...config,
-      network: config.network || DEFAULT_NETWORK
+      network: resolveNetwork(config.network)
     }
 
     /**
@@ -125,14 +142,17 @@ export default class WalletAccountReadOnlySpark extends WalletAccountReadOnly {
    * @protected
    * @param {SparkWalletConfig} [config] - The configuration object.
    * @returns {SparkReadonlyClient} The read-only client.
+   * @throws {ValueError} If the configured network is unknown.
    */
   static _buildClient (config = {}) {
+    const network = resolveNetwork(config.network)
+
     if (config.client) {
       return config.client
     }
 
     return SparkReadonlyClient.createPublic({
-      network: config.network || DEFAULT_NETWORK,
+      network,
       log: config.enableLogging || false
     })
   }

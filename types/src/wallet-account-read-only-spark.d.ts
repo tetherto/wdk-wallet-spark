@@ -5,6 +5,7 @@ export default class WalletAccountReadOnlySpark extends WalletAccountReadOnly {
      *
      * @param {string} address - The account's address.
      * @param {SparkWalletConfig} [config] - The configuration object.
+     * @throws {ValueError} If the configured network is unknown.
      */
     constructor(address: string, config?: SparkWalletConfig);
     /**
@@ -28,6 +29,7 @@ export default class WalletAccountReadOnlySpark extends WalletAccountReadOnly {
      * @protected
      * @param {SparkWalletConfig} [config] - The configuration object.
      * @returns {SparkReadonlyClient} The read-only client.
+     * @throws {ValueError} If the configured network is unknown.
      */
     protected static _buildClient(config?: SparkWalletConfig): SparkReadonlyClient;
     /**

@@ -15,7 +15,7 @@
 
 import { MaximumFeeExceededError, UnsupportedOperationError, ValueError } from '@tetherto/wdk-wallet'
 
-import WalletAccountReadOnlySpark, { DEFAULT_NETWORK } from './wallet-account-read-only-spark.js'
+import WalletAccountReadOnlySpark, { resolveNetwork } from './wallet-account-read-only-spark.js'
 
 import { SparkWallet, Network, SparkError, ValidationError, decodeSparkAddress, generateTransferId } from '#libs/spark-sdk'
 
@@ -400,6 +400,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    *
    * @param {SparkWallet} wallet - The underlying Spark wallet instance.
    * @param {SparkWalletConfig} [config] - The configuration object.
+   * @throws {ValueError} If the configured network is unknown.
    */
   constructor (wallet, config = {}) {
     super(undefined, config)
@@ -418,9 +419,10 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
    * @param {number} index - The index of the account.
    * @param {SparkWalletConfig} [config] - The configuration object.
    * @returns {Promise<WalletAccountSpark>} The wallet account.
+   * @throws {ValueError} If the configured network is unknown, or if the account is already open on another network.
    */
   static async at (seed, index, config = {}) {
-    const network = config.network || DEFAULT_NETWORK
+    const network = resolveNetwork(config.network)
     const options = {
       signer: new Bip44SparkSigner(index),
       mnemonicOrSeed: seed,
@@ -430,6 +432,13 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark {
       }
     }
     const { wallet } = await SparkWallet.getOrCreateWallet(options)
+
+    // The Spark SDK reuses any open wallet with the same identity key, whatever its network.
+    const openNetwork = wallet.config.getNetworkType()
+
+    if (openNetwork !== network) {
+      throw new ValueError(`Cannot open the account on ${network}: it is already open on ${openNetwork}.`)
+    }
 
     const account = new WalletAccountSpark(wallet, config)
 

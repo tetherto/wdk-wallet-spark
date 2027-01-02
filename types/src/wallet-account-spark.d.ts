@@ -7,6 +7,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      * @param {number} index - The index of the account.
      * @param {SparkWalletConfig} [config] - The configuration object.
      * @returns {Promise<WalletAccountSpark>} The wallet account.
+     * @throws {ValueError} If the configured network is unknown, or if the account is already open on another network.
      */
     static at(seed: string | Uint8Array, index: number, config?: SparkWalletConfig): Promise<WalletAccountSpark>;
     /**
@@ -14,6 +15,7 @@ export default class WalletAccountSpark extends WalletAccountReadOnlySpark imple
      *
      * @param {SparkWallet} wallet - The underlying Spark wallet instance.
      * @param {SparkWalletConfig} [config] - The configuration object.
+     * @throws {ValueError} If the configured network is unknown.
      */
     constructor(wallet: SparkWallet, config?: SparkWalletConfig);
     /** @private */
